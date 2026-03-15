@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SoilMate – Manual Control</title>
+  <meta name="description" content="Manual control interface for SoilMate agricultural robot."/>
+  <link rel="stylesheet" href="styles/main.css"/>
+  <style>
+    .control-grid { display: grid; grid-template-columns: 1fr 300px; gap: 16px; }
+    .joystick-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 32px 20px;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: 60px 60px 60px;
+      grid-template-rows: 60px 60px 60px;
+      gap: 6px;
+      user-select: none;
+    }
+    .dpad-btn {
+      width: 60px; height: 60px;
+      background: var(--color-surface-2);
+      border: 1.5px solid var(--color-border);
+      border-radius: var(--radius);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
+      font-size: 1.4rem;
+    }
+    .dpad-btn:hover { background: var(--color-primary-lt); border-color: var(--color-primary); }
+    .dpad-btn:active, .dpad-btn.pressed { background: var(--color-primary); border-color: var(--color-primary-d); transform: scale(.92); box-shadow: 0 2px 8px rgba(59,130,246,.4); }
+    .dpad-btn.center-btn { background: var(--color-surface); font-size: .75rem; font-weight: 600; color: var(--color-text-2); }
+    .dpad-center-empty { visibility: hidden; }
+    .speed-slider {
+      width: 100%;
+      max-width: 260px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+    .speed-slider label { font-size: .8rem; font-weight: 600; color: var(--color-text-2); }
+    .speed-slider input[type=range] {
+      width: 100%;
+      accent-color: var(--color-primary);
+    }
+    .mode-priority {
+      background: var(--color-surface-2);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .priority-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--color-border);
+      font-size: .82rem;
+    }
+    .priority-row:last-child { border-bottom: none; }
+    .priority-num { width: 22px; height: 22px; border-radius: 50%; font-size: .7rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .hud {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .hud-item {
+      background: var(--color-surface-2);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+    }
+    .hud-label { font-size: .68rem; color: var(--color-text-2); text-transform: uppercase; letter-spacing: .05em; }
+    .hud-val { font-size: 1.1rem; font-weight: 700; margin-top: 2px; }
+    .camera-feed {
+      background: #1A2035;
+      border-radius: var(--radius);
+      height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .camera-overlay {
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(0deg,transparent,transparent 29px,rgba(255,255,255,.04) 30px),
+                  repeating-linear-gradient(90deg,transparent,transparent 29px,rgba(255,255,255,.04) 30px);
+    }
+    .camera-label {
+      position: absolute; top: 10px; left: 12px;
+      font-size: .7rem; color: rgba(255,255,255,.5);
+      font-family: monospace;
+    }
+    .camera-rec {
+      position: absolute; top: 10px; right: 12px;
+      display: flex; align-items: center; gap: 5px;
+      font-size: .7rem; color: #EF4444; font-family: monospace;
+    }
+    .rec-dot { width: 6px; height: 6px; border-radius: 50%; background: #EF4444; animation: pulse-dot 1s infinite; }
+    .crosshair {
+      width: 40px; height: 40px;
+      border: 1.5px solid rgba(59,130,246,.6);
+      border-radius: 50%;
+      position: relative;
+      z-index: 1;
+    }
+    .crosshair::before, .crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(59,130,246,.5);
+    }
+    .crosshair::before { width: 1px; height: 20px; left: 50%; top: -10px; transform: translateX(-50%); }
+    .crosshair::after  { width: 20px; height: 1px; top: 50%; left: -10px; transform: translateY(-50%); }
+    .gamepad-info {
+      display: flex; align-items: center; gap: 8px;
+      font-size: .78rem; color: var(--color-text-2);
+      background: var(--color-surface-2);
+      border-radius: var(--radius-sm);
+      padding: 8px 14px;
+    }
+    @media (max-width: 900px) {
+      .control-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><div class="logo-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 6v6l4 2"/></svg></div><span class="logo-text">Soil<span>Mate</span></span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <a class="nav-item" data-page="index.html" href="index.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</a>
+      <div class="nav-section-label">Operations</div>
+      <a class="nav-item" data-page="field.html" href="field.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>Field & Robots</a>
+      <a class="nav-item" data-page="control.html" href="control.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>Manual Control</a>
+      <div class="nav-section-label">Analytics</div>
+      <a class="nav-item" data-page="data.html" href="data.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Data &amp; Heatmaps</a>
+      <a class="nav-item" data-page="ai.html" href="ai.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>AI Analysis</a>
+      <a class="nav-item" data-page="reports.html" href="reports.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Reports</a>
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" data-page="alerts.html" href="alerts.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Alerts<span class="nav-badge">3</span></a>
+    </nav>
+    <div class="sidebar-bottom"><div class="sidebar-user"><div class="avatar">AF</div><div class="user-info"><div class="user-name">Akbar Farmer</div><div class="user-role">Farmer · Field A</div></div></div></div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main-content">
+    <header class="top-header">
+      <button class="sidebar-toggle" id="sidebar-toggle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+      <div><div class="header-title">Manual Control</div><div class="header-subtitle">Web override · Priority: Remote → Web → Autonomous</div></div>
+      <div class="header-actions">
+        <div class="header-status"><span class="status-dot"></span><span id="ctrl-mode">Autonomous</span></div>
+        <button class="btn-estop" id="estop-btn" onclick="emergencyStop()">⬛ EMERGENCY STOP</button>
+      </div>
+    </header>
+
+    <div class="page-content section-gap">
+
+      <!-- Warning banner -->
+      <div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:var(--radius);padding:12px 18px;display:flex;align-items:center;gap:12px;" id="manual-warning" style="display:none;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 20 2 20"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span class="text-sm fw-600" style="color:#92400e;">Manual override active. Autonomous mission paused. Release control to resume.</span>
+        <button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="releaseControl()">Release Control</button>
+      </div>
+
+      <div class="control-grid">
+        <!-- Left: Camera + Controls -->
+        <div class="flex-col gap-12">
+
+          <!-- Camera -->
+          <div class="card" style="padding:0;overflow:hidden;">
+            <div class="camera-feed">
+              <div class="camera-overlay"></div>
+              <div class="camera-label">CAM-01 · LIVE · 1080p</div>
+              <div class="camera-rec"><div class="rec-dot"></div>REC</div>
+              <div class="crosshair"></div>
+            </div>
+            <div style="padding:10px 16px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--color-border);">
+              <button class="btn btn-secondary btn-sm">RGB</button>
+              <button class="btn btn-secondary btn-sm">NDVI View</button>
+              <button class="btn btn-secondary btn-sm">IR</button>
+              <button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="showToast('Snapshot','Image saved to gallery','success')">📷 Snapshot</button>
+            </div>
+          </div>
+
+          <!-- HUD -->
+          <div class="card">
+            <div class="card-header mb-12"><div class="card-title">Robot HUD</div><span class="badge badge-info" id="hud-mode">Autonomous</span></div>
+            <div class="hud">
+              <div class="hud-item"><div class="hud-label">Speed</div><div class="hud-val" id="hud-speed">0.35 m/s</div></div>
+              <div class="hud-item"><div class="hud-label">Battery</div><div class="hud-val" id="hud-battery">72%</div></div>
+              <div class="hud-item"><div class="hud-label">Heading</div><div class="hud-val" id="hud-heading">042°</div></div>
+              <div class="hud-item"><div class="hud-label">Obstacles</div><div class="hud-val text-warning">2 ahead</div></div>
+              <div class="hud-item"><div class="hud-label">GPS Lat</div><div class="hud-val">40.4093</div></div>
+              <div class="hud-item"><div class="hud-label">GPS Lon</div><div class="hud-val">49.8671</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Controls -->
+        <div class="flex-col gap-12">
+
+          <!-- D-Pad -->
+          <div class="card">
+            <div class="card-header mb-12"><div class="card-title">Direction Control</div></div>
+            <div class="joystick-area">
+              <div class="dpad">
+                <!-- Row 1 -->
+                <div class="dpad-center-empty"></div>
+                <div class="dpad-btn" id="btn-fwd" onmousedown="startMove('forward')" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove('forward')" ontouchend="stopMove()">▲</div>
+                <div class="dpad-center-empty"></div>
+                <!-- Row 2 -->
+                <div class="dpad-btn" id="btn-left" onmousedown="startMove('left')" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove('left')" ontouchend="stopMove()">◀</div>
+                <div class="dpad-btn center-btn" onclick="stopMove()">STOP</div>
+                <div class="dpad-btn" id="btn-right" onmousedown="startMove('right')" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove('right')" ontouchend="stopMove()">▶</div>
+                <!-- Row 3 -->
+                <div class="dpad-center-empty"></div>
+                <div class="dpad-btn" id="btn-back" onmousedown="startMove('reverse')" onmouseup="stopMove()" onmouseleave="stopMove()" ontouchstart="startMove('reverse')" ontouchend="stopMove()">▼</div>
+                <div class="dpad-center-empty"></div>
+              </div>
+
+              <div class="speed-slider">
+                <label>Speed Limit: <span id="speed-lbl">50</span>%</label>
+                <input type="range" min="10" max="100" value="50" id="speed-range" oninput="updateSpeed(this.value)">
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode Priority -->
+          <div class="card">
+            <div class="card-header mb-12"><div class="card-title">Control Priority</div></div>
+            <div class="mode-priority">
+              <div class="priority-row">
+                <div class="priority-num" style="background:#EF4444;color:#fff;">1</div>
+                <span class="fw-600 text-sm">Physical Remote</span>
+                <span class="badge badge-neutral" style="margin-left:auto" id="remote-status">Not connected</span>
+              </div>
+              <div class="priority-row">
+                <div class="priority-num" style="background:#F59E0B;color:#fff;">2</div>
+                <span class="fw-600 text-sm">Web Override</span>
+                <span class="badge badge-neutral" style="margin-left:auto" id="web-status">Standby</span>
+              </div>
+              <div class="priority-row">
+                <div class="priority-num" style="background:#22C55E;color:#fff;">3</div>
+                <span class="fw-600 text-sm">Autonomous</span>
+                <span class="badge badge-success" style="margin-left:auto">Active</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Gamepad -->
+          <div class="gamepad-info">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4m-2-2v4"/><circle cx="17" cy="10" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+            <span id="gamepad-msg">Connect USB gamepad for remote control support</span>
+          </div>
+
+          <!-- Keyboard hint -->
+          <div class="card" style="padding:12px 16px;">
+            <div class="card-title mb-8">Keyboard Shortcuts</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <div class="text-xs"><kbd style="background:var(--color-surface-2);padding:2px 6px;border-radius:3px;border:1px solid var(--color-border);">W / ↑</kbd> Forward</div>
+              <div class="text-xs"><kbd style="background:var(--color-surface-2);padding:2px 6px;border-radius:3px;border:1px solid var(--color-border);">S / ↓</kbd> Reverse</div>
+              <div class="text-xs"><kbd style="background:var(--color-surface-2);padding:2px 6px;border-radius:3px;border:1px solid var(--color-border);">A / ←</kbd> Turn Left</div>
+              <div class="text-xs"><kbd style="background:var(--color-surface-2);padding:2px 6px;border-radius:3px;border:1px solid var(--color-border);">D / →</kbd> Turn Right</div>
+              <div class="text-xs"><kbd style="background:var(--color-surface-2);padding:2px 6px;border-radius:3px;border:1px solid var(--color-border);">Space</kbd> E-Stop</div>
+              <div class="text-xs"><kbd style="background:var(--color-surface-2);padding:2px 6px;border-radius:3px;border:1px solid var(--color-border);">Esc</kbd> Release</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="js/app.js"></script>
+<script>
+let activeDir = null;
+let manualActive = false;
+const headings = { forward:42, left:315, right:90, reverse:222 };
+
+function activateManual() {
+  if (!manualActive) {
+    manualActive = true;
+    document.getElementById('ctrl-mode').textContent = 'Manual Override';
+    document.getElementById('hud-mode').textContent = 'Manual';
+    document.getElementById('hud-mode').className = 'badge badge-warning';
+    document.getElementById('web-status').textContent = 'Active';
+    document.getElementById('web-status').className = 'badge badge-warning';
+    document.getElementById('manual-warning').style.display = 'flex';
+    showToast('Manual Override', 'Web control is now active', 'warning');
+  }
+}
+
+window.startMove = function(dir) {
+  activateManual();
+  activeDir = dir;
+  document.querySelectorAll('.dpad-btn').forEach(b => b.classList.remove('pressed'));
+  const ids = { forward:'btn-fwd', left:'btn-left', right:'btn-right', reverse:'btn-back' };
+  document.getElementById(ids[dir])?.classList.add('pressed');
+  document.getElementById('hud-heading').textContent = (headings[dir] || 0).toString().padStart(3,'0') + '°';
+  document.getElementById('hud-speed').textContent = (0.3 + Math.random() * 0.2).toFixed(2) + ' m/s';
+};
+
+window.stopMove = function() {
+  activeDir = null;
+  document.querySelectorAll('.dpad-btn').forEach(b => b.classList.remove('pressed'));
+  document.getElementById('hud-speed').textContent = '0.00 m/s';
+};
+
+window.releaseControl = function() {
+  manualActive = false;
+  stopMove();
+  document.getElementById('ctrl-mode').textContent = 'Autonomous';
+  document.getElementById('hud-mode').textContent = 'Autonomous';
+  document.getElementById('hud-mode').className = 'badge badge-info';
+  document.getElementById('web-status').textContent = 'Standby';
+  document.getElementById('web-status').className = 'badge badge-neutral';
+  document.getElementById('manual-warning').style.display = 'none';
+  showToast('Control Released', 'Autonomous mission resumed', 'success');
+};
+
+window.emergencyStop = function() {
+  stopMove();
+  document.getElementById('ctrl-mode').textContent = '⬛ STOPPED';
+  document.getElementById('hud-speed').textContent = '0.00 m/s';
+  showToast('Emergency Stop', 'Robot halted immediately', 'danger');
+};
+
+window.updateSpeed = function(v) {
+  document.getElementById('speed-lbl').textContent = v;
+};
+
+// Keyboard control
+document.addEventListener('keydown', e => {
+  const map = { 'w':'forward', 'ArrowUp':'forward', 's':'reverse', 'ArrowDown':'reverse', 'a':'left', 'ArrowLeft':'left', 'd':'right', 'ArrowRight':'right' };
+  if (map[e.key]) startMove(map[e.key]);
+  if (e.key === ' ') { e.preventDefault(); emergencyStop(); }
+  if (e.key === 'Escape') releaseControl();
+});
+document.addEventListener('keyup', e => {
+  const moves = ['w','s','a','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+  if (moves.includes(e.key)) stopMove();
+});
+
+// Gamepad
+window.addEventListener('gamepadconnected', e => {
+  document.getElementById('gamepad-msg').textContent = `Gamepad connected: ${e.gamepad.id}`;
+  document.getElementById('remote-status').textContent = 'Connected';
+  document.getElementById('remote-status').className = 'badge badge-success';
+  showToast('Gamepad Connected', e.gamepad.id, 'success');
+});
+window.addEventListener('gamepaddisconnected', () => {
+  document.getElementById('gamepad-msg').textContent = 'Connect USB gamepad for remote control support';
+  document.getElementById('remote-status').textContent = 'Not connected';
+  document.getElementById('remote-status').className = 'badge badge-neutral';
+});
+</script>
+</body>
+</html>

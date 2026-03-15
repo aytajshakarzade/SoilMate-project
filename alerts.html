@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SoilMate – Alerts & Notifications</title>
+  <link rel="stylesheet" href="styles/main.css"/>
+  <style>
+    .alert-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--color-border);
+      background: var(--color-surface);
+      margin-bottom: 10px;
+      transition: box-shadow var(--transition);
+      cursor: pointer;
+    }
+    .alert-item:hover { box-shadow: var(--shadow); }
+    .alert-item.unread { border-left: 4px solid var(--color-primary); }
+    .alert-item.unread.danger  { border-left-color: var(--color-danger); }
+    .alert-item.unread.warning { border-left-color: var(--color-warning); }
+    .alert-icon { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .alert-body { flex: 1; min-width: 0; }
+    .alert-title { font-size: .88rem; font-weight: 600; }
+    .alert-desc { font-size: .78rem; color: var(--color-text-2); margin-top: 2px; }
+    .alert-meta { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+    .alert-time { font-size: .7rem; color: var(--color-text-3); }
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-btn { padding: 5px 14px; border-radius: 20px; font-size: .78rem; font-weight: 500; border: 1.5px solid var(--color-border); background: var(--color-surface); cursor: pointer; transition: all var(--transition); }
+    .filter-btn.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+    .notif-settings label { display: flex; align-items: center; gap: 10px; font-size: .82rem; padding: 8px 0; border-bottom: 1px solid var(--color-border); cursor: pointer; }
+    .notif-settings label:last-child { border-bottom: none; }
+    .toggle { position: relative; display:inline-block; width:36px; height:20px; }
+    .toggle input { opacity:0; width:0; height:0; }
+    .toggle-slider { position:absolute; cursor:pointer; inset:0; background:var(--color-border); border-radius:20px; transition:.3s; }
+    .toggle-slider::before { content:''; position:absolute; width:14px; height:14px; background:#fff; border-radius:50%; left:3px; top:3px; transition:.3s; }
+    .toggle input:checked + .toggle-slider { background:var(--color-primary); }
+    .toggle input:checked + .toggle-slider::before { transform:translateX(16px); }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><div class="logo-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 6v6l4 2"/></svg></div><span class="logo-text">Soil<span>Mate</span></span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <a class="nav-item" data-page="index.html" href="index.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</a>
+      <div class="nav-section-label">Operations</div>
+      <a class="nav-item" data-page="field.html" href="field.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>Field & Robots</a>
+      <a class="nav-item" data-page="control.html" href="control.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>Manual Control</a>
+      <div class="nav-section-label">Analytics</div>
+      <a class="nav-item" data-page="data.html" href="data.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Data &amp; Heatmaps</a>
+      <a class="nav-item" data-page="ai.html" href="ai.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>AI Analysis</a>
+      <a class="nav-item" data-page="reports.html" href="reports.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Reports</a>
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" data-page="alerts.html" href="alerts.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Alerts<span class="nav-badge">3</span></a>
+    </nav>
+    <div class="sidebar-bottom"><div class="sidebar-user"><div class="avatar">AF</div><div class="user-info"><div class="user-name">Akbar Farmer</div><div class="user-role">Farmer · Field A</div></div></div></div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main-content">
+    <header class="top-header">
+      <button class="sidebar-toggle" id="sidebar-toggle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+      <div><div class="header-title">Alerts & Notifications</div><div class="header-subtitle">System events · Sensor anomalies · Reminders</div></div>
+      <div class="header-actions">
+        <button class="btn btn-secondary btn-sm" onclick="markAllRead()">✓ Mark all read</button>
+      </div>
+    </header>
+
+    <div class="page-content section-gap">
+
+      <!-- Stats row -->
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-icon" style="background:#FEF2F2;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 20 2 20"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+          <div class="stat-label">Critical</div>
+          <div class="stat-value">1</div>
+          <div class="stat-trend down">↑ Since yesterday</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:#FFFBEB;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+          <div class="stat-label">Warnings</div>
+          <div class="stat-value">2</div>
+          <div class="stat-trend neutral">→ Same as yesterday</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:#EFF6FF;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div>
+          <div class="stat-label">Info</div>
+          <div class="stat-value">5</div>
+          <div class="stat-trend neutral">→ Normal</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:#F0FDF4;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <div class="stat-label">Resolved</div>
+          <div class="stat-value">12</div>
+          <div class="stat-trend up">↑ Today</div>
+        </div>
+      </div>
+
+      <!-- Filter bar -->
+      <div class="card" style="padding:14px 16px;">
+        <div class="filter-bar">
+          <button class="filter-btn active" onclick="filterAlerts(this,'all')">All (8)</button>
+          <button class="filter-btn" onclick="filterAlerts(this,'danger')">🔴 Critical (1)</button>
+          <button class="filter-btn" onclick="filterAlerts(this,'warning')">🟡 Warning (2)</button>
+          <button class="filter-btn" onclick="filterAlerts(this,'info')">🔵 Info (5)</button>
+          <button class="filter-btn" onclick="filterAlerts(this,'unread')">Unread (3)</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Alert list -->
+        <div id="alert-list">
+          <div class="alert-item unread danger" data-type="danger">
+            <div class="alert-icon" style="background:#FEF2F2;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 20 2 20"/><line x1="12" y1="9" x2="12" y2="13"/></svg></div>
+            <div class="alert-body">
+              <div class="alert-title">⚠️ High Salinity – Sector B2</div>
+              <div class="alert-desc">EC reached 2.1 dS/m exceeding the 1.8 dS/m wheat threshold. Immediate action required.</div>
+              <div class="alert-meta"><span class="alert-time">Today · 09:31</span><span class="badge badge-danger">Critical</span><span class="badge badge-neutral">Unread</span></div>
+            </div>
+          </div>
+          <div class="alert-item unread warning" data-type="warning">
+            <div class="alert-icon" style="background:#FFFBEB;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/></svg></div>
+            <div class="alert-body">
+              <div class="alert-title">🔋 Low Battery – SoilMate R-01</div>
+              <div class="alert-desc">Battery at 35%. Return to dock recommended within 45 minutes.</div>
+              <div class="alert-meta"><span class="alert-time">Today · 10:15</span><span class="badge badge-warning">Warning</span><span class="badge badge-neutral">Unread</span></div>
+            </div>
+          </div>
+          <div class="alert-item unread warning" data-type="warning">
+            <div class="alert-icon" style="background:#FFFBEB;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2H3v16h5l4 4 4-4h5V2z"/></svg></div>
+            <div class="alert-body">
+              <div class="alert-title">🛑 Obstacle Detected</div>
+              <div class="alert-desc">Large object detected at GPS 40.4089, 49.8668. Path recalculated, mission continues.</div>
+              <div class="alert-meta"><span class="alert-time">Today · 09:44</span><span class="badge badge-warning">Warning</span><span class="badge badge-neutral">Unread</span></div>
+            </div>
+          </div>
+          <div class="alert-item" data-type="info">
+            <div class="alert-icon" style="background:#EFF6FF;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></div>
+            <div class="alert-body">
+              <div class="alert-title">💧 Moisture Dip – Sector C3</div>
+              <div class="alert-desc">Soil moisture dropped below 38%. Schedule irrigation within 24 hours.</div>
+              <div class="alert-meta"><span class="alert-time">Today · 08:55</span><span class="badge badge-info">Info</span></div>
+            </div>
+          </div>
+          <div class="alert-item" data-type="info">
+            <div class="alert-icon" style="background:#EFF6FF;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            <div class="alert-body">
+              <div class="alert-title">✅ Mission Checkpoint – Zone 3 Complete</div>
+              <div class="alert-desc">All 12 waypoints in Zone 3 completed. Data uploaded successfully.</div>
+              <div class="alert-meta"><span class="alert-time">Today · 10:05</span><span class="badge badge-success">Resolved</span></div>
+            </div>
+          </div>
+          <div class="alert-item" data-type="info">
+            <div class="alert-icon" style="background:#EFF6FF;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <div class="alert-body">
+              <div class="alert-title">🌿 NDVI Scan Complete</div>
+              <div class="alert-desc">NDVI imagery uploaded. Stress detected in NW corner (NDVI: 0.31).</div>
+              <div class="alert-meta"><span class="alert-time">Today · 09:50</span><span class="badge badge-info">Info</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Notification Settings -->
+        <div class="card">
+          <div class="card-header mb-12"><div class="card-title">Notification Settings</div></div>
+          <div class="notif-settings">
+            <label><span style="flex:1">Push Notifications</span><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></label>
+            <label><span style="flex:1">Email Alerts</span><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></label>
+            <label><span style="flex:1">Obstacle Detected</span><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></label>
+            <label><span style="flex:1">Low Battery (&lt; 30%)</span><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></label>
+            <label><span style="flex:1">Sensor Anomalies</span><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></label>
+            <label><span style="flex:1">Network Issues</span><label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label></label>
+            <label><span style="flex:1">Mission Complete</span><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></label>
+            <label><span style="flex:1">Daily Summary</span><label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label></label>
+          </div>
+          <hr class="divider">
+          <div class="card-title mb-8">Email Recipients</div>
+          <input type="email" placeholder="akbar@farm.az" style="width:100%;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);font-size:.82rem;font-family:inherit;color:var(--color-text);background:var(--color-surface-2);" value="akbar@farm.az">
+          <button class="btn btn-primary btn-sm" style="margin-top:10px;width:100%;" onclick="showToast('Settings Saved','Notification preferences updated','success')">Save Settings</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="js/app.js"></script>
+<script>
+window.markAllRead = function() {
+  document.querySelectorAll('.alert-item.unread').forEach(el => {
+    el.classList.remove('unread');
+    const badge = el.querySelector('.badge-neutral');
+    if (badge && badge.textContent === 'Unread') badge.remove();
+  });
+  document.getElementById('alert-badge')?.remove();
+  showToast('All Read', 'All alerts marked as read', 'success');
+};
+window.filterAlerts = function(btn, type) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#alert-list .alert-item').forEach(el => {
+    if (type === 'all') el.style.display = '';
+    else if (type === 'unread') el.style.display = el.classList.contains('unread') ? '' : 'none';
+    else el.style.display = el.dataset.type === type ? '' : 'none';
+  });
+};
+</script>
+</body>
+</html>

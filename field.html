@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SoilMate – Field & Robot Management</title>
+  <meta name="description" content="Manage fields, robots, waypoints and missions for SoilMate."/>
+  <link rel="stylesheet" href="styles/main.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    .map-container { height: 440px; border-radius: var(--radius-lg); overflow: hidden; position: relative; }
+    #field-map { height: 100%; width: 100%; }
+    .map-toolbar {
+      position: absolute; top: 10px; right: 10px; z-index: 500;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .map-tool-btn {
+      width: 34px; height: 34px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background var(--transition);
+    }
+    .map-tool-btn:hover { background: var(--color-surface-2); }
+    .robot-list { display: flex; flex-direction: column; gap: 10px; }
+    .robot-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow var(--transition);
+    }
+    .robot-row:hover { box-shadow: var(--shadow); }
+    .robot-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .robot-info { flex: 1; min-width: 0; }
+    .robot-row-name { font-weight: 600; font-size: .88rem; }
+    .robot-row-sub { font-size: .72rem; color: var(--color-text-2); }
+    .waypoint-list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+    .wp-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-surface-2); }
+    .wp-num { width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary); color: #fff; font-size: .7rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .wp-info { flex: 1; font-size: .8rem; }
+    .field-selector { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .field-chip {
+      padding: 6px 14px; border-radius: 20px; font-size: .8rem; font-weight: 500;
+      border: 1.5px solid var(--color-border); cursor: pointer; background: var(--color-surface);
+      transition: all var(--transition);
+    }
+    .field-chip.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+    .field-chip:hover:not(.active) { border-color: var(--color-primary); color: var(--color-primary); }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Sidebar (same as index.html) -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 6v6l4 2"/></svg></div>
+      <span class="logo-text">Soil<span>Mate</span></span>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <a class="nav-item" data-page="index.html" href="index.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</a>
+      <div class="nav-section-label">Operations</div>
+      <a class="nav-item" data-page="field.html" href="field.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>Field & Robots</a>
+      <a class="nav-item" data-page="control.html" href="control.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>Manual Control</a>
+      <div class="nav-section-label">Analytics</div>
+      <a class="nav-item" data-page="data.html" href="data.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Data &amp; Heatmaps</a>
+      <a class="nav-item" data-page="ai.html" href="ai.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>AI Analysis</a>
+      <a class="nav-item" data-page="reports.html" href="reports.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>Reports</a>
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" data-page="alerts.html" href="alerts.html"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Alerts<span class="nav-badge">3</span></a>
+    </nav>
+    <div class="sidebar-bottom"><div class="sidebar-user"><div class="avatar">AF</div><div class="user-info"><div class="user-name">Akbar Farmer</div><div class="user-role">Farmer · Field A</div></div></div></div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main-content">
+    <header class="top-header">
+      <button class="sidebar-toggle" id="sidebar-toggle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+      <div><div class="header-title">Field & Robot Management</div><div class="header-subtitle">Mission planning · Waypoints · SLAM</div></div>
+      <div class="header-actions">
+        <div class="header-status"><span class="status-dot"></span><span>2 Robots Active</span></div>
+        <button class="btn btn-primary btn-sm" onclick="addWaypoint()">+ Add Waypoint</button>
+        <button class="btn btn-success btn-sm" onclick="startMission()">▶ Start Mission</button>
+      </div>
+    </header>
+
+    <div class="page-content section-gap">
+      <!-- Field selector -->
+      <div class="card" style="padding:16px 20px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <span class="fw-600">Select Field</span>
+          <button class="btn btn-secondary btn-sm">+ New Field</button>
+        </div>
+        <div class="field-selector">
+          <div class="field-chip active" onclick="selectField(this,'Wheat Field A')">🌾 Wheat Field A</div>
+          <div class="field-chip" onclick="selectField(this,'Cotton Field B')">🌿 Cotton Field B</div>
+          <div class="field-chip" onclick="selectField(this,'Barley Field C')">🌱 Barley Field C</div>
+          <div class="field-chip" onclick="selectField(this,'Vineyard D')">🍇 Vineyard D</div>
+        </div>
+      </div>
+
+      <!-- Map + sidebar -->
+      <div class="grid-2" style="grid-template-columns:1fr 300px;gap:16px;">
+        <!-- Map -->
+        <div class="card" style="padding:0;overflow:hidden;position:relative;">
+          <div class="map-container">
+            <div id="field-map"></div>
+            <div class="map-toolbar">
+              <div class="map-tool-btn" title="Zoom In" onclick="fieldMap.zoomIn()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+              <div class="map-tool-btn" title="Zoom Out" onclick="fieldMap.zoomOut()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+              <div class="map-tool-btn" title="Center on Robot" onclick="centerRobot()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg></div>
+              <div class="map-tool-btn" title="Toggle Path" onclick="togglePath()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+            </div>
+          </div>
+          <div style="padding:14px 16px;border-top:1px solid var(--color-border);display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+            <div class="flex gap-8"><span class="activity-dot" style="background:#3B82F6;border-radius:50%;width:10px;height:10px;display:inline-block;margin-top:3px;"></span><span class="text-sm">Robot Path</span></div>
+            <div class="flex gap-8"><span style="background:#22C55E;border-radius:50%;width:10px;height:10px;display:inline-block;margin-top:3px;"></span><span class="text-sm">Completed Waypoints</span></div>
+            <div class="flex gap-8"><span style="background:#F59E0B;border-radius:50%;width:10px;height:10px;display:inline-block;margin-top:3px;"></span><span class="text-sm">Pending Waypoints</span></div>
+            <div class="flex gap-8"><span style="background:#EF4444;border-radius:50%;width:10px;height:10px;display:inline-block;margin-top:3px;"></span><span class="text-sm">Obstacles</span></div>
+          </div>
+        </div>
+
+        <!-- Robots + Waypoints -->
+        <div class="flex-col gap-12">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Robots</div><a href="control.html" class="btn btn-secondary btn-sm">Control</a></div>
+            <div class="robot-list">
+              <div class="robot-row">
+                <div class="robot-avatar" style="background:#EFF6FF;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M12 11V7"/><circle cx="12" cy="5" r="2"/><line x1="7" y1="14" x2="7" y2="14"/><line x1="17" y1="14" x2="17" y2="14"/></svg></div>
+                <div class="robot-info">
+                  <div class="robot-row-name">SoilMate R-01</div>
+                  <div class="robot-row-sub">Wheat Field A · Autonomous</div>
+                  <div class="progress-bar mt-8" style="height:4px;"><div class="progress-fill" style="width:68%"></div></div>
+                </div>
+                <div class="flex-col" style="align-items:flex-end;gap:4px;">
+                  <span class="badge badge-success">Online</span>
+                  <span class="text-xs text-muted">72% bat</span>
+                </div>
+              </div>
+              <div class="robot-row">
+                <div class="robot-avatar" style="background:#F0FDF4;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M12 11V7"/><circle cx="12" cy="5" r="2"/></svg></div>
+                <div class="robot-info">
+                  <div class="robot-row-name">SoilMate R-02</div>
+                  <div class="robot-row-sub">Cotton Field B · Standby</div>
+                  <div class="progress-bar mt-8" style="height:4px;"><div class="progress-fill" style="width:92%;background:var(--color-success)"></div></div>
+                </div>
+                <div class="flex-col" style="align-items:flex-end;gap:4px;">
+                  <span class="badge badge-neutral">Standby</span>
+                  <span class="text-xs text-muted">91% bat</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="flex:1;">
+            <div class="card-header"><div class="card-title">Waypoints</div><button class="btn btn-secondary btn-sm" onclick="clearWaypoints()">Clear</button></div>
+            <div class="waypoint-list" id="wp-list">
+              <div class="wp-item"><div class="wp-num">1</div><div class="wp-info"><div>40.4085, 49.8665</div><div class="text-xs text-muted">Completed · 09:18</div></div><span class="badge badge-success">Done</span></div>
+              <div class="wp-item"><div class="wp-num">2</div><div class="wp-info"><div>40.4091, 49.8670</div><div class="text-xs text-muted">Completed · 09:31</div></div><span class="badge badge-success">Done</span></div>
+              <div class="wp-item"><div class="wp-num">3</div><div class="wp-info"><div>40.4097, 49.8675</div><div class="text-xs text-muted">Active now</div></div><span class="badge badge-info">Active</span></div>
+              <div class="wp-item"><div class="wp-num">4</div><div class="wp-info"><div>40.4103, 49.8680</div><div class="text-xs text-muted">Pending</div></div><span class="badge badge-neutral">Pending</span></div>
+              <div class="wp-item"><div class="wp-num">5</div><div class="wp-info"><div>40.4109, 49.8685</div><div class="text-xs text-muted">Pending</div></div><span class="badge badge-neutral">Pending</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="js/app.js"></script>
+<script>
+// Leaflet Map
+const fieldMap = L.map('field-map').setView([40.4093, 49.8671], 15);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(fieldMap);
+
+// Robot marker
+const robotIcon = L.divIcon({ className: '', html: '<div style="width:14px;height:14px;background:#3B82F6;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 0 3px rgba(59,130,246,.3);"></div>', iconSize:[14,14], iconAnchor:[7,7] });
+const robotMarker = L.marker([40.4093, 49.8671], {icon: robotIcon}).addTo(fieldMap).bindPopup('<b>SoilMate R-01</b><br>Autonomous Mode<br>Battery: 72%');
+
+// Waypoints
+const waypoints = [[40.4085,49.8665],[40.4091,49.8670],[40.4097,49.8675],[40.4103,49.8680],[40.4109,49.8685]];
+const wpColors = ['#22C55E','#22C55E','#3B82F6','#F59E0B','#F59E0B'];
+waypoints.forEach((wp, i) => {
+  const ic = L.divIcon({ className:'', html:`<div style="width:10px;height:10px;background:${wpColors[i]};border:2px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);"></div>`, iconSize:[10,10], iconAnchor:[5,5] });
+  L.marker(wp, {icon:ic}).addTo(fieldMap).bindPopup(`Waypoint ${i+1}`);
+});
+
+// Path
+const path = L.polyline([[40.4083,49.8660],[40.4085,49.8665],[40.4091,49.8670],[40.4097,49.8675]], {color:'#3B82F6', weight:2.5, dashArray:'6 4', opacity:.7}).addTo(fieldMap);
+
+// Obstacle marker
+const obsIcon = L.divIcon({ className:'', html:'<div style="width:12px;height:12px;background:#EF4444;border:2px solid #fff;border-radius:2px;transform:rotate(45deg);"></div>', iconSize:[12,12], iconAnchor:[6,6] });
+L.marker([40.4089,49.8668],{icon:obsIcon}).addTo(fieldMap).bindPopup('Obstacle detected');
+
+let pathVisible = true;
+window.togglePath = () => { pathVisible ? path.remove() : path.addTo(fieldMap); pathVisible = !pathVisible; };
+window.centerRobot = () => fieldMap.setView([40.4093, 49.8671], 15);
+
+let wpCount = 5;
+window.addWaypoint = () => {
+  wpCount++;
+  const lat = 40.4083 + Math.random() * 0.003;
+  const lon = 49.8660 + Math.random() * 0.003;
+  const ic = L.divIcon({ className:'', html:'<div style="width:10px;height:10px;background:#9EA8C0;border:2px solid #fff;border-radius:50%;"></div>', iconSize:[10,10], iconAnchor:[5,5] });
+  L.marker([lat,lon],{icon:ic}).addTo(fieldMap).bindPopup(`Waypoint ${wpCount}`);
+  const li = document.createElement('div');
+  li.className = 'wp-item';
+  li.innerHTML = `<div class="wp-num">${wpCount}</div><div class="wp-info"><div>${lat.toFixed(4)}, ${lon.toFixed(4)}</div><div class="text-xs text-muted">Added now</div></div><span class="badge badge-neutral">Pending</span>`;
+  document.getElementById('wp-list').appendChild(li);
+  showToast('Waypoint Added', `WP${wpCount} added to mission`, 'success');
+};
+window.clearWaypoints = () => showToast('Waypoints Cleared', 'All pending waypoints removed', 'warning');
+window.startMission = () => showToast('Mission Started', 'SoilMate R-01 executing mission plan', 'success');
+window.selectField = (el, name) => {
+  document.querySelectorAll('.field-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  showToast('Field Selected', name, 'info');
+};
+</script>
+</body>
+</html>

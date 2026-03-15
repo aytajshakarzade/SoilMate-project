@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SoilMate – Dashboard</title>
+  <meta name="description" content="SoilMate agricultural robot dashboard – real-time soil and plant data."/>
+  <link rel="stylesheet" href="styles/main.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── Page-specific layout ── */
+    .overview-top { display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
+    .robot-hero {
+      background: linear-gradient(135deg, var(--color-sidebar) 0%, var(--color-sidebar-2) 100%);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .robot-hero-title { font-size: 1rem; font-weight: 600; opacity: .7; letter-spacing: .04em; text-transform: uppercase; }
+    .robot-name { font-size: 1.6rem; font-weight: 700; }
+    .robot-meta { display: flex; gap: 20px; flex-wrap: wrap; }
+    .robot-meta-item { display: flex; flex-direction: column; gap: 2px; }
+    .robot-meta-item .label { font-size: .68rem; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }
+    .robot-meta-item .value { font-size: 1.1rem; font-weight: 600; }
+    .robot-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .mode-switch { display: flex; background: rgba(255,255,255,.1); border-radius: var(--radius-sm); overflow: hidden; }
+    .mode-btn { padding: 6px 14px; font-size: .78rem; font-weight: 600; color: rgba(255,255,255,.6); cursor: pointer; transition: background var(--transition), color var(--transition); }
+    .mode-btn.active { background: var(--color-primary); color: #fff; }
+    .battery-row { display: flex; align-items: center; gap: 10px; }
+    .battery-bar { flex: 1; height: 8px; background: rgba(255,255,255,.15); border-radius: 999px; overflow: hidden; }
+    .battery-fill { height: 100%; border-radius: 999px; background: var(--color-success); transition: width .6s ease; }
+    .quick-panel { display: flex; flex-direction: column; gap: 12px; }
+    .qp-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .qp-icon { width: 40px; height: 40px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .qp-label { font-size: .72rem; color: var(--color-text-2); font-weight: 500; }
+    .qp-val { font-size: 1.2rem; font-weight: 700; }
+    .chart-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 0; }
+    .chart-wrap { position: relative; height: 240px; }
+    .map-preview {
+      background: var(--color-surface-2);
+      border-radius: var(--radius);
+      height: 200px;
+      overflow: hidden;
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .map-preview iframe { width: 100%; height: 100%; border: none; }
+    .map-preview-overlay {
+      position: absolute; inset: 0;
+      pointer-events: none;
+    }
+    .activity-list { display: flex; flex-direction: column; gap: 1px; }
+    .activity-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+    .activity-item:last-child { border-bottom: none; }
+    .activity-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+    .activity-text { flex: 1; font-size: .8rem; }
+    .activity-time { font-size: .7rem; color: var(--color-text-3); flex-shrink: 0; }
+    .ndvi-gauge { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0; }
+    .gauge-ring { position: relative; width: 120px; height: 120px; }
+    .gauge-ring svg { transform: rotate(-90deg); }
+    .gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .gauge-val { font-size: 1.4rem; font-weight: 700; }
+    .gauge-lbl { font-size: .68rem; color: var(--color-text-2); text-transform: uppercase; letter-spacing: .06em; }
+    @media (max-width: 900px) {
+      .overview-top { grid-template-columns: 1fr; }
+      .chart-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 6v6l4 2"/></svg>
+      </div>
+      <span class="logo-text">Soil<span>Mate</span></span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <a class="nav-item" data-page="index.html" href="index.html">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Dashboard
+      </a>
+
+      <div class="nav-section-label">Operations</div>
+      <a class="nav-item" data-page="field.html" href="field.html">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+        Field & Robots
+      </a>
+      <a class="nav-item" data-page="control.html" href="control.html">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+        Manual Control
+      </a>
+
+      <div class="nav-section-label">Analytics</div>
+      <a class="nav-item" data-page="data.html" href="data.html">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Data &amp; Heatmaps
+      </a>
+      <a class="nav-item" data-page="ai.html" href="ai.html">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        AI Analysis
+      </a>
+      <a class="nav-item" data-page="reports.html" href="reports.html">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        Reports
+      </a>
+
+      <div class="nav-section-label">System</div>
+      <a class="nav-item" data-page="alerts.html" href="alerts.html">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Alerts
+        <span class="nav-badge" id="alert-badge">3</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="sidebar-user">
+        <div class="avatar">AF</div>
+        <div class="user-info">
+          <div class="user-name">Akbar Farmer</div>
+          <div class="user-role">Farmer · Field A</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="overlay" id="overlay"></div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <header class="top-header">
+      <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div>
+        <div class="header-title">Dashboard Overview</div>
+        <div class="header-subtitle" id="live-clock">--:--:--</div>
+      </div>
+      <div class="header-actions">
+        <div class="header-status">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text">Robot Online</span>
+        </div>
+        <a href="control.html" class="btn btn-danger btn-sm">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="4"/></svg>
+          E-Stop
+        </a>
+      </div>
+    </header>
+
+    <div class="page-content section-gap">
+
+      <!-- Hero + Quick Panel -->
+      <div class="overview-top">
+
+        <!-- Robot Hero Card -->
+        <div class="robot-hero">
+          <div>
+            <div class="robot-hero-title">Active Robot</div>
+            <div class="robot-name">SoilMate R-01 <span style="font-size:.9rem;opacity:.6">· Wheat Field A</span></div>
+          </div>
+          <div class="robot-meta">
+            <div class="robot-meta-item">
+              <span class="label">Battery</span>
+              <span class="value" data-live="battery">72%</span>
+            </div>
+            <div class="robot-meta-item">
+              <span class="label">Speed</span>
+              <span class="value" data-live="speed">0.35 m/s</span>
+            </div>
+            <div class="robot-meta-item">
+              <span class="label">Coverage</span>
+              <span class="value">68%</span>
+            </div>
+            <div class="robot-meta-item">
+              <span class="label">GPS</span>
+              <span class="value">40.409, 49.867</span>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <span style="font-size:.75rem;opacity:.7">Battery Level</span>
+              <span style="font-size:.75rem;font-weight:600;" id="battery-pct">72%</span>
+            </div>
+            <div class="battery-bar">
+              <div class="battery-fill" id="battery-fill" style="width:72%"></div>
+            </div>
+          </div>
+          <div class="robot-controls">
+            <div class="mode-switch">
+              <span class="mode-btn active" data-mode="autonomous" onclick="setMode(this,'autonomous')">Autonomous</span>
+              <span class="mode-btn" data-mode="manual" onclick="setMode(this,'manual')">Manual</span>
+              <span class="mode-btn" data-mode="standby" onclick="setMode(this,'standby')">Standby</span>
+            </div>
+            <a href="field.html" class="btn btn-secondary btn-sm" style="color:#fff;border-color:rgba(255,255,255,.2)">View Map</a>
+          </div>
+        </div>
+
+        <!-- Quick Stats Panel -->
+        <div class="quick-panel">
+          <div class="qp-card">
+            <div class="qp-icon" style="background:#EFF6FF;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            </div>
+            <div>
+              <div class="qp-label">Soil Moisture</div>
+              <div class="qp-val" id="live-moisture">42.5 %</div>
+            </div>
+            <span class="badge badge-info" style="margin-left:auto">Optimal</span>
+          </div>
+          <div class="qp-card">
+            <div class="qp-icon" style="background:#F0FDF4;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+            </div>
+            <div>
+              <div class="qp-label">pH Level</div>
+              <div class="qp-val" id="live-ph">6.80</div>
+            </div>
+            <span class="badge badge-success" style="margin-left:auto">Good</span>
+          </div>
+          <div class="qp-card">
+            <div class="qp-icon" style="background:#FFFBEB;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </div>
+            <div>
+              <div class="qp-label">EC Level</div>
+              <div class="qp-val" id="live-ec">1.25 dS/m</div>
+            </div>
+            <span class="badge badge-warning" style="margin-left:auto">Watch</span>
+          </div>
+          <div class="qp-card">
+            <div class="qp-icon" style="background:#F0FDF4;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7z"/></svg>
+            </div>
+            <div>
+              <div class="qp-label">NDVI Index</div>
+              <div class="qp-val" id="live-ndvi">0.620</div>
+            </div>
+            <span class="badge badge-success" style="margin-left:auto">Healthy</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="chart-row">
+        <!-- Time-series -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Sensor Trends – Live</div>
+              <div class="card-subtitle">Last 20 readings · auto-refresh 2s</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-secondary btn-sm" onclick="toggleDataset(0)">Moisture</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleDataset(1)">pH</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleDataset(2)">EC</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+
+        <!-- NDVI Gauge -->
+        <div class="card" style="display:flex;flex-direction:column;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="card-title">Plant Health</div>
+            <span class="badge badge-success">Low Risk</span>
+          </div>
+          <div class="ndvi-gauge" style="flex:1;justify-content:center;">
+            <div class="gauge-ring">
+              <svg width="120" height="120" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="#EEF0F4" stroke-width="10"/>
+                <circle cx="60" cy="60" r="50" fill="none" stroke="#22C55E" stroke-width="10"
+                  stroke-dasharray="314" stroke-dashoffset="120" id="ndvi-arc"
+                  stroke-linecap="round"/>
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-val text-success" id="gauge-val">0.62</div>
+                <div class="gauge-lbl">NDVI</div>
+              </div>
+            </div>
+            <div style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+              <div class="flex-between text-xs"><span class="text-muted">Stressed</span><span class="text-muted">Healthy</span></div>
+              <div class="progress-bar"><div class="progress-fill" id="ndvi-bar" style="width:62%;background:var(--color-success)"></div></div>
+              <div class="activity-list" style="margin-top:4px;">
+                <div class="activity-item">
+                  <div class="activity-dot" style="background:var(--color-success)"></div>
+                  <div class="activity-text text-sm">Canopy: <strong>Healthy (82%)</strong></div>
+                </div>
+                <div class="activity-item">
+                  <div class="activity-dot" style="background:var(--color-warning)"></div>
+                  <div class="activity-text text-sm">Stress zone: <strong>NW corner</strong></div>
+                </div>
+                <div class="activity-item">
+                  <div class="activity-dot" style="background:var(--color-primary)"></div>
+                  <div class="activity-text text-sm">Last scan: <strong>14 min ago</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Map + Activity -->
+      <div class="grid-2">
+        <!-- Live Map Preview -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Robot Location</div>
+              <div class="card-subtitle">Wheat Field A · GPS live</div>
+            </div>
+            <a href="field.html" class="btn btn-primary btn-sm">Full Map</a>
+          </div>
+          <div class="map-preview" id="map-mini"></div>
+        </div>
+
+        <!-- Activity Feed -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Activity Feed</div>
+            <span class="badge badge-info">Live</span>
+          </div>
+          <div class="activity-list" id="activity-feed">
+            <div class="activity-item">
+              <div class="activity-dot" style="background:var(--color-success)"></div>
+              <div class="activity-text">Mission started – Wheat Field A, Zone 3</div>
+              <div class="activity-time">09:02</div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:var(--color-primary)"></div>
+              <div class="activity-text">Waypoint 7 reached · sampling complete</div>
+              <div class="activity-time">09:18</div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:var(--color-warning)"></div>
+              <div class="activity-text">EC elevated – 1.89 dS/m at sector B2</div>
+              <div class="activity-time">09:31</div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:var(--color-danger)"></div>
+              <div class="activity-text">Obstacle detected – path recalculated</div>
+              <div class="activity-time">09:44</div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:var(--color-success)"></div>
+              <div class="activity-text">Waypoint 12 reached · NDVI captured</div>
+              <div class="activity-time">10:05</div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-dot" style="background:var(--color-primary)"></div>
+              <div class="activity-text">Battery 72% – mission continues</div>
+              <div class="activity-time">10:21</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /page-content -->
+  </div><!-- /main-content -->
+</div><!-- /app-shell -->
+
+<div id="toast-container"></div>
+
+<script src="js/realtime.js"></script>
+<script src="js/app.js"></script>
+<script>
+// ── Trend Chart ───────────────────────────────────────────
+const LABELS = Array.from({length:20}, (_,i) => `${i*2}s`);
+const moisture_data = Array.from({length:20},()=>40+Math.random()*8);
+const ph_data       = Array.from({length:20},()=>6.5+Math.random()*.5);
+const ec_data       = Array.from({length:20},()=>1.0+Math.random()*.4);
+
+const trendCtx = document.getElementById('trendChart').getContext('2d');
+const trendChart = new Chart(trendCtx, {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [
+      {
+        label: 'Moisture (%)',
+        data: moisture_data,
+        borderColor: '#3B82F6',
+        backgroundColor: 'rgba(59,130,246,.08)',
+        tension: .45,
+        fill: true,
+        pointRadius: 2,
+        borderWidth: 2,
+      },
+      {
+        label: 'pH',
+        data: ph_data,
+        borderColor: '#22C55E',
+        backgroundColor: 'rgba(34,197,94,.08)',
+        tension: .45,
+        fill: true,
+        pointRadius: 2,
+        borderWidth: 2,
+      },
+      {
+        label: 'EC (dS/m)',
+        data: ec_data,
+        borderColor: '#F59E0B',
+        backgroundColor: 'rgba(245,158,11,.08)',
+        tension: .45,
+        fill: true,
+        pointRadius: 2,
+        borderWidth: 2,
+      },
+    ],
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 400 },
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#EEF0F4' }, ticks: { color: '#9EA8C0', font: { size: 10 } } },
+      y: { grid: { color: '#EEF0F4' }, ticks: { color: '#9EA8C0', font: { size: 10 } } },
+    },
+  },
+});
+
+window.toggleDataset = function(i) {
+  const ds = trendChart.data.datasets[i];
+  ds.hidden = !ds.hidden;
+  trendChart.update();
+};
+
+// ── Live Updates ──────────────────────────────────────────
+sensorStream.on('data', d => {
+  // Update QP cards
+  document.getElementById('live-moisture').textContent = d.moisture.toFixed(1) + ' %';
+  document.getElementById('live-ph').textContent       = d.pH.toFixed(2);
+  document.getElementById('live-ec').textContent       = d.EC.toFixed(2) + ' dS/m';
+  document.getElementById('live-ndvi').textContent     = d.NDVI.toFixed(3);
+  // Gauge
+  const pct = Math.max(0, Math.min(1, (d.NDVI + 1) / 2));
+  document.getElementById('gauge-val').textContent = d.NDVI.toFixed(3);
+  document.getElementById('ndvi-bar').style.width = (pct * 100).toFixed(0) + '%';
+  document.getElementById('ndvi-arc').style.strokeDashoffset = (314 * (1 - pct)).toFixed(0);
+  // Rolling chart
+  const labels = trendChart.data.labels;
+  labels.push(''); labels.shift();
+  trendChart.data.datasets[0].data.push(d.moisture); trendChart.data.datasets[0].data.shift();
+  trendChart.data.datasets[1].data.push(d.pH);       trendChart.data.datasets[1].data.shift();
+  trendChart.data.datasets[2].data.push(d.EC);       trendChart.data.datasets[2].data.shift();
+  trendChart.update('none');
+  // Battery UI
+  const bat = d.battery.toFixed(0);
+  document.getElementById('battery-pct').textContent = bat + '%';
+  document.getElementById('battery-fill').style.width = bat + '%';
+  const fill = document.getElementById('battery-fill');
+  fill.style.background = bat < 20 ? 'var(--color-danger)' : bat < 40 ? 'var(--color-warning)' : 'var(--color-success)';
+}).start();
+
+// ── Mini Map (Leaflet) ────────────────────────────────────
+const mapDiv = document.getElementById('map-mini');
+const mapFrame = document.createElement('iframe');
+mapFrame.src = `https://www.openstreetmap.org/export/embed.html?bbox=49.86,40.40,49.88,40.42&layer=mapnik&marker=40.4093,49.8671`;
+mapFrame.style.cssText = 'width:100%;height:200px;border:none;border-radius:10px;';
+mapDiv.appendChild(mapFrame);
+
+// ── Mode Switch ───────────────────────────────────────────
+window.setMode = function(el, mode) {
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  showToast('Mode Changed', `Robot set to ${mode} mode`, mode === 'standby' ? 'warning' : 'success');
+};
+
+// ── Demo toast on load ────────────────────────────────────
+setTimeout(() => showToast('Mission Active', 'SoilMate R-01 scanning Wheat Field A', 'info'), 1500);
+setTimeout(() => showToast('EC Alert', 'Elevated salinity detected at sector B2', 'warning'), 4000);
+</script>
+</body>
+</html>
